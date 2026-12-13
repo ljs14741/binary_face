@@ -34,24 +34,23 @@ public class FaceEvaluateService {
                 byte[] imageData = image.getBytes();
                 String response = openAIService.processRequestWithImage(imageData);
 
-                // 🔹 JSON 응답을 파싱하기 전에 `error` 필드가 있는지 확인
+                // OpenAI 가 error 를 주면 그 메시지를 그대로 화면에 넘김
                 JSONObject jsonObject = new JSONObject(response);
                 if (jsonObject.has("error")) {
                     String errorMessage = jsonObject.getString("error");
                     log.warn("🚨 OpenAI API 에러 발생: " + errorMessage);
-                    return "{\"error\": \"" + errorMessage + "\"}";  // 그대로 클라이언트에게 전달
+                    return "{\"error\": \"" + errorMessage + "\"}";
                 }
 
-                return response;  // 정상 응답이면 기존 로직 유지
+                return response;
             } catch (IOException e) {
                 log.error("이미지 처리 중 오류 발생", e);
-                return "{\"error\": \"internal_server_error\"}";  // 내부 서버 오류 반환
+                return "{\"error\": \"internal_server_error\"}";
             }
         }).collect(Collectors.toList());
     }
 
 
-    // 금액 차감을 비동기로 처리하는 메서드
 
     @Async
     public void updateRemainingBalanceAsync(List<String> evaluations) {
@@ -59,7 +58,7 @@ public class FaceEvaluateService {
         updateRemainingBalance(usageCost);
     }
 
-    // 토큰 사용량에 따라 금액을 계산하는 메서드
+    // 토큰 사용량으로 OpenAI 사용료를 계산함
     private BigDecimal calculateUsageCost(List<String> evaluations) {
         BigDecimal totalCost = BigDecimal.ZERO;
 
@@ -70,21 +69,18 @@ public class FaceEvaluateService {
             int promptTokens = usage.getInt("prompt_tokens");
             int completionTokens = usage.getInt("completion_tokens");
 
-            // 입력 토큰 비용 계산
             BigDecimal inputCost = new BigDecimal(promptTokens)
                     .divide(new BigDecimal(1_000_000), 10, RoundingMode.HALF_UP)
                     .multiply(new BigDecimal("0.15"))
                     .setScale(5, RoundingMode.HALF_UP);
             log.info("Input Cost (prompt tokens): {}", inputCost);
 
-            // 출력 토큰 비용 계산
             BigDecimal outputCost = new BigDecimal(completionTokens)
                     .divide(new BigDecimal(1_000_000), 10, RoundingMode.HALF_UP)
                     .multiply(new BigDecimal("0.60"))
                     .setScale(5, RoundingMode.HALF_UP);
             log.info("Output Cost (completion tokens): {}", outputCost);
 
-            // 텍스트 비용 합산
             totalCost = totalCost.add(inputCost).add(outputCost).setScale(5, RoundingMode.HALF_UP);
         }
 
@@ -95,14 +91,13 @@ public class FaceEvaluateService {
                 .setScale(5, RoundingMode.HALF_UP);
         log.info("Image Cost (low-res fixed 85 tokens): {}", imageCost);
 
-        // 총 비용 계산
         totalCost = totalCost.add(imageCost).setScale(5, RoundingMode.HALF_UP);
         log.info("Total Usage Cost Calculated (including low-res image cost): {}", totalCost);
 
         return totalCost;
     }
 
-    // 계산된 금액을 사용해 DB의 잔액을 업데이트하는 메서드
+    // OpenAI 사용료만큼 남은 잔액을 깎음 (잔액 행은 하나뿐)
     public void updateRemainingBalance(BigDecimal usageCost) {
         FaceEvaluate faceEvaluate = faceEvaluateRepository.findAll().stream().findFirst().orElse(null);
 
@@ -110,15 +105,12 @@ public class FaceEvaluateService {
             BigDecimal currentBalance = faceEvaluate.getRemainingBalance();
             BigDecimal newBalance = currentBalance.subtract(usageCost).setScale(5, RoundingMode.HALF_UP);
 
-            // 로그로 현재 상태 출력
             log.info("Current Balance: {}", currentBalance);
             log.info("Usage Cost: {}", usageCost);
             log.info("New Balance (to be updated): {}", newBalance);
 
-            // 변경된 값 설정
             faceEvaluate.setRemainingBalance(newBalance);
 
-            // 변경 사항 저장
             faceEvaluateRepository.save(faceEvaluate);
             log.info("Remaining balance updated successfully.");
         } else {
@@ -126,7 +118,6 @@ public class FaceEvaluateService {
         }
     }
 
-    // 잔액을 조회하는 메서드
     public BigDecimal getCurrentBalance() {
         return faceEvaluateRepository.findAll()
                 .stream()

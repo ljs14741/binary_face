@@ -34,7 +34,6 @@ public class OpenAIService {
 
         String base64Image = Base64.getEncoder().encodeToString(imageData);
 
-//        String promptText = "Hello, you are the face evaluation judge for this 'Laughter Contest.' This contest is a place where people gather to have fun and enjoy some laughs, so there’s no need to take the review too seriously. Please look at the picture and respond in JSON format without code blocks. {\"nickname\": \"A funny nickname, e.g., 'Church Uncle' or 'Fashion Guru'\", \"evaluation\": \"'Oho! Is this a selfie taken in a dark car? The lighting is a bit disappointing, but you took a great photo! Does fashion seem like a comfortable look? This feeling may be 'fashion for going to the convenience store?' ^^' I hope to see more bright expressions next time!', 'Did you pick up the black top from under the bridge? It's tattered.', 'Oh my, the fashion is so plain! It's like a t-shirt you only wear at home. What's with that stern look on your face? I think I've probably lost my smile.'\", \"look_alike_celebrity\": \"A celebrity look-alike suggestion, e.g., 'You have a Yu Jae-suk vibe'\", \"score\": \"A numeric score from 1.0 to 10.0 with one decimal place\"}. Respond in Korean with a fun and varied response!";
 
         String promptText = """
         You are a face evaluation expert for the 'Visual Contest'. Analyze the provided image and write a humorous, detailed, and engaging evaluation.
@@ -71,7 +70,6 @@ public class OpenAIService {
         json.put("presence_penalty", 0.2);
         json.put("max_tokens", 400);
 
-        // 메시지 객체 구성 수정
         json.put("messages", new Object[] {
                 new HashMap<String, Object>() {{
                     put("role", "user");
@@ -82,9 +80,9 @@ public class OpenAIService {
                             }},
                             new HashMap<String, Object>() {{
                                 put("type", "image_url");
-                                // image_url 부분을 문자열이 아닌 객체로 감싸서 URL 형태로 설정
+                                // image_url 은 문자열이 아니라 {url: ...} 객체여야 함
                                 put("image_url", new HashMap<String, String>() {{
-                                    put("url", "data:image/jpeg;base64," + base64Image); // 객체로 수정
+                                    put("url", "data:image/jpeg;base64," + base64Image);
                                 }});
                             }}
                     });
@@ -104,9 +102,9 @@ public class OpenAIService {
                 String errorResponse = response.body().string();
                 log.error("OpenAI API Error: " + errorResponse);
 
-                // **🔹 429 에러 감지**
+                // 429 = OpenAI 사용 한도 초과
                 if (response.code() == 429 && errorResponse.contains("insufficient_quota")) {
-                    return "{\"error\": \"insufficient_quota\"}"; // JSON 형식으로 반환
+                    return "{\"error\": \"insufficient_quota\"}";
                 }
 
                 throw new IOException("Unexpected code " + response + ": " + errorResponse);

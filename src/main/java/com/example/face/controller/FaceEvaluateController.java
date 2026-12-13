@@ -54,7 +54,7 @@ public class FaceEvaluateController {
             log.info("데이터: " + evaluations);
             EvaluationResponse response = new EvaluationResponse(evaluations);
 
-            // 평가 이후 금액 차감을 비동기로 처리합니다.
+            // 응답을 늦추지 않게 잔액 차감은 따로(비동기) 처리함
             faceEvaluateService.updateRemainingBalanceAsync(evaluations);
 
             return response;
